@@ -1,0 +1,62 @@
+name: Push to Bing (IndexNow)
+
+on:
+  push:
+    branches: [main]
+
+jobs:
+  indexnow:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: 生成 sitemap（本地构建一次）
+        run: |
+          npm install
+          node build.js
+
+      - name: 等待 Cloudflare 部署生效
+        run: sleep 150
+
+      - name: 推送全部 URL 到 Bing
+        env:
+          INDEXNOW_KEY: ${{ secrets.INDEXNOW_KEY }}
+        run: |
+          python3 - <<'EOF'
+          import json, os, urllib.request
+          import xml.etree.ElementTree as ET
+
+          HOST = "314ai.top"
+          KEY = os.environ["INDEXNOW_KEY"]
+          NS = "{http://www.sitemaps.org/schemas/sitemap/0.9}"
+
+          tree = ET.parse("_site/sitemap.xml")
+          urls = []
+          for u in tree.getroot().findall(f"{NS}url"):
+              loc = (u.find(f"{NS}loc").text or "").strip()
+              if loc and not loc.endswith(".html"):
+                  urls.append(loc)
+
+          payload = json.dumps({
+              "host": HOST,
+              "key": KEY,
+              "keyLocation": f"https://{HOST}/{KEY}.txt",
+              "urlList": urls,
+          }).encode("utf-8")
+
+          req = urllib.request.Request(
+              "https://api.indexnow.org/indexnow",
+              data=payload,
+              headers={"Content-Type": "application/json"},
+          )
+          try:
+              with urllib.request.urlopen(req, timeout=30) as resp:
+                  print(f"IndexNow 响应 HTTP {resp.getcode()}，推送 {len(urls)} 条 URL")
+          except urllib.error.HTTPError as e:
+              print(f"推送失败 HTTP {e.code}：{e.read().decode('utf-8', 'ignore')}")
+              raise SystemExit(1)
+          EOF
