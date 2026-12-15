@@ -34,7 +34,7 @@ jobs:
           KEY = os.environ["INDEXNOW_KEY"]
           NS = "{http://www.sitemaps.org/schemas/sitemap/0.9}"
 
-          tree = ET.parse("_site/sitemap.xml")
+          tree = ET.parse("sitemap.xml")
           urls = []
           for u in tree.getroot().findall(f"{NS}url"):
               loc = (u.find(f"{NS}loc").text or "").strip()
