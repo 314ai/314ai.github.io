@@ -3,10 +3,6 @@ const path = require('path');
 const { marked } = require('marked');
 
 const ROOT = __dirname;
-const OUT = path.join(ROOT, '_site');
-
-if (fs.existsSync(OUT)) fs.rmSync(OUT, { recursive: true, force: true });
-fs.mkdirSync(OUT, { recursive: true });
 
 // ===== 站点配置：只改这里 =====
 const SITE = 'https://314ai.top';
@@ -17,8 +13,8 @@ const SITE_DESC = '314AI 全部文章目录：ChatGPT Plus、Claude Pro、Gemini
 const sitemapUrls = [];
 const articles = [];
 
-// 构建时不复制到线上目录的文件（仅仓库内使用）
-const SKIP_FILES = new Set(['build.js', 'package.json', 'package-lock.json', 'README.md']);
+// 遍历时要跳过的目录/文件
+const SKIP_DIRS = new Set(['node_modules', '.git', '.github', '_site']);
 
 function esc(s) {
   return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -26,8 +22,7 @@ function esc(s) {
 
 function walk(dir) {
   for (const item of fs.readdirSync(dir)) {
-    if (['_site', 'node_modules', '.git', '.github'].includes(item)) continue;
-    if (item.startsWith('.')) continue; // 隐藏文件不上线
+    if (SKIP_DIRS.has(item)) continue;
     const full = path.join(dir, item);
     const stat = fs.statSync(full);
 
@@ -36,18 +31,21 @@ function walk(dir) {
       continue;
     }
 
+    // 只处理 .md 文件，原地生成同名 .html（例如：充值教程.md -> 充值教程.html）
+    // Cloudflare 会自动把 /充值教程 这种无扩展名地址指向 充值教程.html
+    if (!item.endsWith('.md')) continue;
+    if (item === 'README.md') continue;
+
     const rel = path.relative(ROOT, full);
+    const md = fs.readFileSync(full, 'utf8');
+    const titleMatch = md.match(/^#\s+(.+)$/m);
+    const title = titleMatch ? titleMatch[1].trim() : item.replace(/\.md$/, '');
+    const body = marked.parse(md);
 
-    if (item.endsWith('.md')) {
-      const md = fs.readFileSync(full, 'utf8');
-      const titleMatch = md.match(/^#\s+(.+)$/m);
-      const title = titleMatch ? titleMatch[1].trim() : item.replace(/\.md$/, '');
-      const body = marked.parse(md);
+    const noExt = rel.replace(/\.md$/, '').replace(/\\/g, '/');
+    const pageUrl = `${SITE}/${encodeURI(noExt)}`;
 
-      const noExt = rel.replace(/\.md$/, '').replace(/\\/g, '/');
-      const pageUrl = `${SITE}/${encodeURI(noExt)}`;
-
-      const html = `<!DOCTYPE html>
+    const html = `<!DOCTYPE html>
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
@@ -77,34 +75,26 @@ ${body}
 </body>
 </html>`;
 
-      const outPath = path.join(OUT, rel.replace(/\.md$/, '.html'));
-      fs.mkdirSync(path.dirname(outPath), { recursive: true });
-      fs.writeFileSync(outPath, html);
-      console.log('md -> html:', rel);
+    const outPath = full.replace(/\.md$/, '.html');
+    fs.writeFileSync(outPath, html);
+    console.log('md -> html:', rel);
 
-      sitemapUrls.push(pageUrl);
-      articles.push({ url: pageUrl, title });
-    } else {
-      if (SKIP_FILES.has(item) || item.endsWith('.py')) continue;
-      const outPath = path.join(OUT, rel);
-      fs.mkdirSync(path.dirname(outPath), { recursive: true });
-      fs.copyFileSync(full, outPath);
-      console.log('copy:', rel);
-    }
+    sitemapUrls.push(pageUrl);
+    articles.push({ url: pageUrl, title });
   }
 }
 walk(ROOT);
 
-// ===== 生成 sitemap.xml =====
+// ===== 生成 sitemap.xml（仓库根目录）=====
 sitemapUrls.unshift(SITE + '/');
 const sitemap = `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
 ${sitemapUrls.map(u => `  <url>\n    <loc>${u}</loc>\n  </url>`).join('\n')}
 </urlset>`;
-fs.writeFileSync(path.join(OUT, 'sitemap.xml'), sitemap);
+fs.writeFileSync(path.join(ROOT, 'sitemap.xml'), sitemap);
 console.log(`Sitemap generated with ${sitemapUrls.length} URLs`);
 
-// ===== 生成 articles.html 全部文章目录页 =====
+// ===== 生成 articles.html 全部文章目录页（仓库根目录）=====
 const sorted = articles.sort((x, y) => x.title.localeCompare(y.title, 'zh'));
 const items = sorted.map(a => `<li><a href="${a.url}">${esc(a.title)}</a></li>`).join('');
 
@@ -136,7 +126,7 @@ ${items}
 </ul>
 </body>
 </html>`;
-fs.writeFileSync(path.join(OUT, 'articles.html'), articlesHtml);
+fs.writeFileSync(path.join(ROOT, 'articles.html'), articlesHtml);
 console.log(`articles.html generated with ${articles.length} articles`);
 
 console.log('Build done!');
