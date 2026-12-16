@@ -68,8 +68,7 @@ blockquote{border-left:4px solid #dfe2e5;margin:0;padding-left:16px;color:#6a737
 </head>
 <body>
 <div class="nav">
-  <a href="/">← 返回首页</a>
-  <a href="/articles">📚 全部文章</a>
+  <a href="/">← 返回主页面</a>
 </div>
 ${body}
 </body>
