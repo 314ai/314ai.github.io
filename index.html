@@ -13,7 +13,8 @@
     <meta name="format-detection" content="telephone=no">
 
     <meta property="og:type" content="website">
-    <meta property="og:url" content="https://314ai.top">
+    <meta property="og:url" content="https://314ai.top/">
+    <meta property="og:site_name" content="314AI">
     <meta property="og:title" content="314AI｜海外AI订阅充值">
     <meta property="og:description" content="ChatGPT、Gemini、Claude订阅充值入口，支持支付宝与自动发货。">
     <meta property="og:locale" content="zh_CN">
@@ -22,8 +23,8 @@
     <meta name="twitter:description" content="轻松、清晰的海外AI订阅充值服务。">
 
     <title>314AI｜ChatGPT、Gemini、Claude订阅充值</title>
-    <link rel="canonical" href="https://314ai.top">
-    <link rel="icon" href="data:,">
+    <link rel="canonical" href="https://314ai.top/">
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='9' fill='%2315154d'/%3E%3Cpath d='M20 7 33 20 20 33 7 20Z' fill='%23ff5b2e'/%3E%3C/svg%3E">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Nunito+Sans:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
@@ -69,6 +70,7 @@
 
         body {
             margin: 0;
+            min-height: 100vh;
             min-height: 100dvh;
             overflow-x: hidden;
             background: var(--paper);
@@ -82,12 +84,26 @@
         button { font: inherit; }
         ::selection { background: var(--mint); color: var(--ink); }
 
+        .skip-link:focus-visible,
         a:focus-visible,
         button:focus-visible,
         summary:focus-visible {
             outline: 2px solid var(--blue);
             outline-offset: 5px;
         }
+
+        .skip-link {
+            position: absolute;
+            top: 8px;
+            left: 8px;
+            z-index: 1000;
+            padding: 10px 14px;
+            border-radius: 8px;
+            background: var(--navy);
+            color: var(--white);
+            transform: translateY(-160%);
+        }
+        .skip-link:focus { transform: translateY(0); }
 
         .site-header { border-bottom: 1px solid var(--line); background: var(--paper); }
 
@@ -114,6 +130,8 @@
 
         .logo::before { content: ''; width: 11px; height: 11px; background: var(--orange); transform: rotate(18deg); }
         .nav-links { display: flex; gap: 28px; margin-left: auto; }
+
+        .mobile-menu { display: none; }
 
         .nav-links a,
         .text-link {
@@ -146,6 +164,46 @@
         }
 
         .nav-cta:hover { background: var(--navy); color: var(--white); }
+
+        .mobile-menu { position: relative; }
+        .mobile-menu summary {
+            min-height: 44px;
+            display: inline-flex;
+            align-items: center;
+            padding: 0 12px;
+            border: 1px solid var(--line);
+            border-radius: 10px;
+            color: var(--navy);
+            font-size: 0.84rem;
+            font-weight: 700;
+            cursor: pointer;
+            list-style: none;
+        }
+        .mobile-menu summary::-webkit-details-marker { display: none; }
+        .mobile-menu-panel {
+            position: absolute;
+            top: calc(100% + 8px);
+            right: 0;
+            z-index: 20;
+            min-width: 150px;
+            display: grid;
+            padding: 8px;
+            border: 1px solid var(--line);
+            border-radius: 12px;
+            background: var(--white);
+            box-shadow: 0 12px 32px rgba(21, 21, 77, 0.12);
+        }
+        .mobile-menu-panel a {
+            min-height: 44px;
+            display: flex;
+            align-items: center;
+            padding: 0 10px;
+            border-radius: 8px;
+            color: var(--ink);
+            font-size: 0.9rem;
+            text-decoration: none;
+        }
+        .mobile-menu-panel a:hover { background: var(--paper); color: var(--blue); }
 
         .hero {
             position: relative;
@@ -335,9 +393,10 @@
         }
 
         @media (max-width: 680px) {
-            .nav { height: 70px; padding: 0 20px; }
+            .nav { height: 70px; padding: 0 20px; gap: 10px; }
             .nav-links { display: none; }
-            .nav-cta { margin-left: auto; }
+            .mobile-menu { display: block; margin-left: auto; }
+            .nav-cta { margin-left: 0; padding: 0 12px; font-size: 0.8rem; }
             .hero { min-height: auto; padding: 54px 20px 0; display: flex; flex-direction: column; align-items: stretch; gap: 0; background-size: 44px 44px; }
             .hero-copy { padding-bottom: 0; }
             .hero h1 { font-size: clamp(3rem, 13vw, 4.5rem); }
@@ -362,6 +421,28 @@
             .copyright { margin-top: 14px; }
         }
 
+        .toast {
+            position: fixed;
+            right: 20px;
+            bottom: 20px;
+            z-index: 100;
+            max-width: min(420px, calc(100vw - 40px));
+            padding: 12px 16px;
+            border-radius: 10px;
+            background: var(--navy);
+            color: var(--white);
+            box-shadow: 0 8px 28px rgba(21, 21, 77, 0.2);
+            opacity: 0;
+            pointer-events: none;
+            transform: translateY(10px);
+            transition: opacity 180ms ease, transform 180ms ease;
+        }
+        .toast.is-visible { opacity: 1; transform: translateY(0); }
+
+        @media (max-width: 680px) {
+            .toast { right: 12px; bottom: 12px; left: 12px; max-width: none; }
+        }
+
         @media (prefers-reduced-motion: reduce) {
             html { scroll-behavior: auto; }
             *, *::before, *::after { animation: none !important; transition-duration: 0.01ms !important; }
@@ -370,6 +451,7 @@
     </style>
 </head>
 <body>
+    <a class="skip-link" href="#main-content">跳转到主要内容</a>
     <header class="site-header">
         <nav class="nav" aria-label="主导航">
             <a class="logo" href="./" aria-label="314AI 首页">314AI</a>
@@ -378,11 +460,19 @@
                 <a href="#process">充值流程</a>
                 <a href="#faq">常见问题</a>
             </div>
+            <details class="mobile-menu">
+                <summary aria-label="打开导航菜单">菜单</summary>
+                <div class="mobile-menu-panel">
+                    <a href="#service">服务</a>
+                    <a href="#process">充值流程</a>
+                    <a href="#faq">常见问题</a>
+                </div>
+            </details>
             <a class="nav-cta" href="https://catfk.com/shop/TBCAHGRW" target="_blank" rel="noopener noreferrer">充值商城 <span aria-hidden="true">↗</span></a>
         </nav>
     </header>
 
-    <main>
+    <main id="main-content">
         <section class="hero" aria-labelledby="hero-title">
             <div class="hero-copy">
                 <p class="kicker">314AI / AI RECHARGE</p>
@@ -439,17 +529,17 @@
                 <p class="lead">充值商城汇集了多种海外AI订阅充值服务。选择需要的平台与套餐，使用支付宝完成付款后，按照商品页面提示查收发货或到账信息。</p>
                 <ul class="service-list">
                     <li class="service-row">
-                        <span class="service-dot"></span>
+                        <span class="service-dot" aria-hidden="true"></span>
                         <span class="service-name">ChatGPT</span>
                         <span class="service-meta">SUBSCRIPTION</span>
                     </li>
                     <li class="service-row">
-                        <span class="service-dot"></span>
+                        <span class="service-dot" aria-hidden="true"></span>
                         <span class="service-name">Gemini</span>
                         <span class="service-meta">SUBSCRIPTION</span>
                     </li>
                     <li class="service-row">
-                        <span class="service-dot"></span>
+                        <span class="service-dot" aria-hidden="true"></span>
                         <span class="service-name">Claude</span>
                         <span class="service-meta">SUBSCRIPTION</span>
                     </li>
@@ -545,34 +635,58 @@
         </div>
     </footer>
 
+    <div class="toast" id="site-toast" role="status" aria-live="polite" aria-atomic="true"></div>
     <script>
-        function copyWithFallback(text, successMessage) {
-            const showFallback = () => window.prompt('请手动复制', text);
+        const toast = document.getElementById('site-toast');
+        let toastTimer;
 
-            if (!navigator.clipboard || !window.isSecureContext) {
-                showFallback();
-                return;
+        function showToast(message) {
+            if (!toast) return;
+            toast.textContent = message;
+            toast.classList.add('is-visible');
+            window.clearTimeout(toastTimer);
+            toastTimer = window.setTimeout(() => {
+                toast.classList.remove('is-visible');
+            }, 3200);
+        }
+
+        async function copyWithFallback(text, successMessage) {
+            try {
+                if (navigator.clipboard && window.isSecureContext) {
+                    await navigator.clipboard.writeText(text);
+                    showToast(successMessage);
+                    return;
+                }
+            } catch (error) {
+                // Clipboard permissions may be unavailable; fall through to manual copy.
             }
-
-            navigator.clipboard.writeText(text)
-                .then(() => window.alert(successMessage))
-                .catch(showFallback);
+            window.prompt('当前浏览器无法自动复制，请长按并手动复制：', text);
         }
 
         const actions = {
             feedback() {
-                window.alert('用户您好，如果您在本网站上的某个平台购买产品后出现了售后问题，通过其官方客服没能得到解决，请联系本站客服。');
+                showToast('如需投诉或反馈，请点击“本站客服”复制联系方式。');
             },
             contact() {
-                copyWithFallback('QQ：3930323142；微信：YCHR365', '已复制客服联系方式：QQ 3930323142；微信 YCHR365');
+                copyWithFallback('QQ：3930323142；微信：YCHR365', '客服联系方式已复制：QQ 3930323142；微信 YCHR365');
             },
             bookmark() {
-                copyWithFallback('https://314ai.github.io', '网址已复制，请把本网站添加到浏览器收藏夹或书签中。');
+                copyWithFallback('https://314ai.top/', '主站网址已复制，请将 https://314ai.top/ 添加到浏览器书签。');
             }
         };
 
         document.querySelectorAll('[data-action]').forEach(button => {
-            button.addEventListener('click', () => actions[button.dataset.action]?.());
+            button.addEventListener('click', () => {
+                const action = actions[button.dataset.action];
+                if (typeof action === 'function') action();
+            });
+        });
+
+        document.querySelectorAll('.mobile-menu-panel a').forEach(link => {
+            link.addEventListener('click', () => {
+                const menu = link.closest('.mobile-menu');
+                if (menu) menu.open = false;
+            });
         });
     </script>
 </body>
