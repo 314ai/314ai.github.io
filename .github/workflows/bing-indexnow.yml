@@ -1,62 +1,193 @@
-name: Push to Bing (IndexNow)
+name: 只提交新增文章到 IndexNow
 
 on:
   push:
-    branches: [main]
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+concurrency:
+  group: indexnow-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
   indexnow:
+    name: 增量提交新增文章
     runs-on: ubuntu-latest
+
     steps:
-      - uses: actions/checkout@v5
-
-      - uses: actions/setup-node@v5
+      - name: 获取仓库代码及完整提交记录
+        uses: actions/checkout@v5
         with:
-          node-version: 24
+          fetch-depth: 0
 
-      - name: 生成 sitemap（本地构建一次）
-        run: |
-          npm install
-          node build.js
-
-      - name: 等待 Cloudflare 部署生效
-        run: sleep 150
-
-      - name: 推送全部 URL 到 Bing
+      - name: 只提交本次新增的文章
         env:
           INDEXNOW_KEY: ${{ secrets.INDEXNOW_KEY }}
+          BEFORE: ${{ github.event.before }}
+          AFTER: ${{ github.sha }}
         run: |
           python3 - <<'EOF'
-          import json, os, urllib.request
-          import xml.etree.ElementTree as ET
+          import os
+          import json
+          import subprocess
+          import urllib.request
+          import urllib.error
+          from urllib.parse import quote
 
           HOST = "314ai.top"
-          KEY = os.environ["INDEXNOW_KEY"]
-          NS = "{http://www.sitemaps.org/schemas/sitemap/0.9}"
+          SITE = f"https://{HOST}"
+          KEY = os.environ.get("INDEXNOW_KEY", "").strip()
 
-          tree = ET.parse("sitemap.xml")
-          urls = []
-          for u in tree.getroot().findall(f"{NS}url"):
-              loc = (u.find(f"{NS}loc").text or "").strip()
-              if loc and not loc.endswith(".html"):
-                  urls.append(loc)
+          if not KEY:
+              raise SystemExit("错误：INDEXNOW_KEY 未配置")
 
-          payload = json.dumps({
-              "host": HOST,
-              "key": KEY,
-              "keyLocation": f"https://{HOST}/{KEY}.txt",
-              "urlList": urls,
-          }).encode("utf-8")
+          before = os.environ.get("BEFORE", "").strip()
+          after = os.environ.get("AFTER", "").strip()
+          zero = "0" * 40
 
-          req = urllib.request.Request(
-              "https://api.indexnow.org/indexnow",
-              data=payload,
-              headers={"Content-Type": "application/json"},
-          )
+          if not after:
+              raise SystemExit("错误：无法获取本次提交 SHA")
+
+          print(f"上一次提交：{before or '无'}")
+          print(f"本次提交：{after}")
+
+          if before and before != zero:
+              # 比较两次 push，只获取新增的 Markdown 文件
+              command = [
+                  "git",
+                  "diff",
+                  "--diff-filter=A",
+                  "--no-renames",
+                  "--name-only",
+                  before,
+                  after,
+                  "--",
+                  "*.md"
+              ]
+          else:
+              # 首次提交只检查当前提交，避免提交全部历史文章
+              command = [
+                  "git",
+                  "diff-tree",
+                  "--root",
+                  "--no-commit-id",
+                  "--name-only",
+                  "-r",
+                  "--diff-filter=A",
+                  after,
+                  "--",
+                  "*.md"
+              ]
+
           try:
-              with urllib.request.urlopen(req, timeout=30) as resp:
-                  print(f"IndexNow 响应 HTTP {resp.getcode()}，推送 {len(urls)} 条 URL")
-          except urllib.error.HTTPError as e:
-              print(f"推送失败 HTTP {e.code}：{e.read().decode('utf-8', 'ignore')}")
+              result = subprocess.check_output(
+                  command,
+                  text=True,
+                  stderr=subprocess.STDOUT
+              )
+          except subprocess.CalledProcessError as error:
+              print("获取本次新增文章失败：")
+              print(error.output)
               raise SystemExit(1)
+
+          skip_dirs = {
+              ".git",
+              ".github",
+              "node_modules",
+              "_site"
+          }
+
+          urls = set()
+
+          for file in result.splitlines():
+              file = file.strip()
+
+              if not file:
+                  continue
+
+              if not file.endswith(".md"):
+                  continue
+
+              parts = file.split("/")
+
+              # 不提交 README
+              if parts[-1].lower() == "readme.md":
+                  continue
+
+              # 排除非文章目录
+              if any(part in skip_dirs for part in parts):
+                  continue
+
+              # 与 build.js 保持一致：
+              # 文章名称.md → https://314ai.top/文章名称
+              no_ext = file[:-3]
+
+              # 中文文件名及目录需要分别进行 URL 编码
+              encoded_path = "/".join(
+                  quote(part, safe="-._~")
+                  for part in no_ext.split("/")
+              )
+
+              url = f"{SITE}/{encoded_path}"
+              urls.add(url)
+
+          urls = sorted(urls)
+
+          if not urls:
+              print("本次没有新增文章，跳过 IndexNow。")
+              raise SystemExit(0)
+
+          print("")
+          print(f"本次发现 {len(urls)} 篇新增文章：")
+
+          for url in urls:
+              print(url)
+
+          # IndexNow 单批最多提交 10000 个 URL
+          for index in range(0, len(urls), 10000):
+              batch = urls[index:index + 10000]
+
+              payload = json.dumps({
+                  "host": HOST,
+                  "key": KEY,
+                  "keyLocation": f"{SITE}/{KEY}.txt",
+                  "urlList": batch
+              }).encode("utf-8")
+
+              request = urllib.request.Request(
+                  "https://api.indexnow.org/indexnow",
+                  data=payload,
+                  headers={
+                      "Content-Type": "application/json"
+                  },
+                  method="POST"
+              )
+
+              try:
+                  with urllib.request.urlopen(
+                      request,
+                      timeout=30
+                  ) as response:
+                      print(
+                          f"IndexNow 返回 HTTP {response.getcode()}，"
+                          f"本批成功提交 {len(batch)} 条链接。"
+                      )
+
+              except urllib.error.HTTPError as error:
+                  message = error.read().decode(
+                      "utf-8",
+                      errors="ignore"
+                  )
+                  print(f"IndexNow 提交失败，HTTP {error.code}")
+                  print(message)
+                  raise SystemExit(1)
+
+              except urllib.error.URLError as error:
+                  print(f"无法连接 IndexNow：{error.reason}")
+                  raise SystemExit(1)
+
+          print("本次新增文章的 IndexNow 提交已完成。")
           EOF
